@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use lockbox_protocol::codec::{read_message, write_message};
@@ -18,29 +18,34 @@ use tokio::net::TcpStream;
 
 pub type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
-pub fn keygen(secret: &str, public: &str) -> Result<()> {
+pub fn keygen(secret: PathBuf, public: PathBuf) -> Result<()> {
     let key = generate_keypair();
-    save_secret_key(Path::new(secret), &key)?;
+    save_secret_key(&secret, &key)?;
 
-    if let Err(error) = save_public_key(Path::new(public), &key.verifying_key()) {
-        let _ = fs::remove_file(secret);
+    if let Err(error) = save_public_key(&public, &key.verifying_key()) {
+        let _ = fs::remove_file(&secret);
         return Err(error.into());
     }
 
-    println!("Saved keys to {secret} and {public}");
+    println!("Saved keys to {} and {}", secret.display(), public.display());
 
     Ok(())
 }
 
-pub async fn upload(server: &str, secret: &str, path: &str, recipients: &[String]) -> Result<()> {
-    let owner = load_secret_key(Path::new(secret))?;
+pub async fn upload(
+    server: String,
+    secret: PathBuf,
+    path: PathBuf,
+    recipients: Vec<PathBuf>,
+) -> Result<()> {
+    let owner = load_secret_key(&secret)?;
     let recipients = recipients
         .iter()
-        .map(|path| load_public_key(Path::new(path)))
+        .map(|path| load_public_key(path))
         .collect::<std::result::Result<Vec<_>, _>>()?;
 
     let mut plaintext = Vec::new();
-    File::open(path)?
+    File::open(&path)?
         .take(MAX_CIPHERTEXT_LEN + 1)
         .read_to_end(&mut plaintext)?;
 
@@ -57,7 +62,7 @@ pub async fn upload(server: &str, secret: &str, path: &str, recipients: &[String
     };
     header.validate()?;
 
-    let mut stream = TcpStream::connect(server).await?;
+    let mut stream = TcpStream::connect(&server).await?;
     let challenge =
         request_challenge(&mut stream, Request::BeginUpload, Purpose::Upload, None).await?;
     let file_id = challenge.file_id();
@@ -91,9 +96,14 @@ pub async fn upload(server: &str, secret: &str, path: &str, recipients: &[String
     Ok(())
 }
 
-pub async fn fetch(server: &str, secret: &str, file_id: FileId, output: &str) -> Result<()> {
-    let key = load_secret_key(Path::new(secret))?;
-    let mut stream = TcpStream::connect(server).await?;
+pub async fn fetch(
+    server: String,
+    secret: PathBuf,
+    file_id: FileId,
+    output: PathBuf,
+) -> Result<()> {
+    let key = load_secret_key(&secret)?;
+    let mut stream = TcpStream::connect(&server).await?;
     let challenge = request_challenge(
         &mut stream,
         Request::BeginFetch { file_id },
@@ -119,21 +129,21 @@ pub async fn fetch(server: &str, secret: &str, file_id: FileId, output: &str) ->
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
-        .open(output)?;
+        .open(&output)?;
     if let Err(error) = file.write_all(&plaintext) {
         drop(file);
-        let _ = fs::remove_file(output);
+        let _ = fs::remove_file(&output);
         return Err(error.into());
     }
 
-    println!("Saved {output}");
+    println!("Saved {}", output.display());
 
     Ok(())
 }
 
-pub async fn delete(server: &str, secret: &str, file_id: FileId) -> Result<()> {
-    let key = load_secret_key(Path::new(secret))?;
-    let mut stream = TcpStream::connect(server).await?;
+pub async fn delete(server: String, secret: PathBuf, file_id: FileId) -> Result<()> {
+    let key = load_secret_key(&secret)?;
+    let mut stream = TcpStream::connect(&server).await?;
     let challenge = request_challenge(
         &mut stream,
         Request::BeginDelete { file_id },

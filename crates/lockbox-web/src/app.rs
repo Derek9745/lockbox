@@ -10,8 +10,8 @@ use leptos::task::spawn_local;
 use lockbox_protocol::crypto::SigningKey;
 use lockbox_protocol::crypto::keys::encode_public_key;
 use thaw::{
-    Button, ButtonAppearance, Card, ConfigProvider, FileList, Flex, FlexAlign, FlexGap,
-    FlexJustify, Icon, Input, Switch, Tab, TabList, Tag, TagSize, Text, TextTag, Upload,
+    ConfigProvider, FileList, Flex, FlexAlign, FlexGap, Icon, Input, Switch, Tab, TabList, Tag,
+    TagSize, Text, TextTag, Upload,
 };
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::Closure;
@@ -32,7 +32,7 @@ use crate::screens::keygen::KeygenScreen;
 use crate::screens::upload::UploadScreen;
 use crate::screens::uploads::MyUploadsScreen;
 use crate::theme::Brand;
-use crate::ui::Notice;
+use crate::ui::{Action, Notice, Tone};
 use crate::uploads::UploadList;
 
 const SERVER_KEY: &str = "lockbox.server_url";
@@ -71,7 +71,7 @@ impl Section {
             Section::Delete => "Delete",
             Section::MyUploads => "My uploads",
             Section::Contacts => "Contacts",
-            Section::Keygen => "Keygen",
+            Section::Keygen => "Keys",
         }
     }
 
@@ -199,7 +199,7 @@ fn Header() -> impl IntoView {
                         "Lockbox"
                     </Text>
                     <Text tag=TextTag::P class="brand-tagline">
-                        "Share files that only the right keys can open"
+                        "Encrypted file drop"
                     </Text>
                 </div>
             </div>
@@ -248,42 +248,51 @@ fn KeyPanel() -> impl IntoView {
         })
     };
 
+    let loaded = move || public_key().is_some();
+
     view! {
-        <Card class="key-panel">
-            <Flex justify=FlexJustify::SpaceBetween align=FlexAlign::Center class="key-row">
-                <Flex align=FlexAlign::Center gap=FlexGap::Medium>
-                    <span class="key-icon" class:key-icon-on=move || public_key().is_some()>
-                        <Icon icon=AiKeyOutlined width="22px" height="22px" />
-                    </span>
-                    <div>
-                        {move || match public_key() {
-                            Some(public) => {
-                                view! {
-                                    <Tag size=TagSize::Small>"Key loaded"</Tag>
-                                    <code class="mono key-public">{public}</code>
-                                }
-                                    .into_any()
+        <section class="key-panel">
+            <div class="key-row">
+                <span class="key-icon" class:key-icon-on=loaded aria-hidden="true">
+                    <Icon icon=AiKeyOutlined width="20px" height="20px" />
+                </span>
+                <div class="key-text">
+                    {move || match public_key() {
+                        Some(public) => {
+                            view! {
+                                <Flex align=FlexAlign::Center gap=FlexGap::Small>
+                                    <Text class="key-title">"Private key"</Text>
+                                    <Tag size=TagSize::ExtraSmall>"Loaded"</Tag>
+                                </Flex>
+                                <span class="key-hint">"Your public key"</span>
+                                <code class="mono key-public">{public}</code>
                             }
-                            None => {
-                                view! {
-                                    <Text class="key-missing">"No key loaded"</Text>
-                                    <Text tag=TextTag::P class="key-hint">
-                                        "Your private key stays in this tab and is never stored."
-                                    </Text>
-                                }
-                                    .into_any()
+                                .into_any()
+                        }
+                        None => {
+                            view! {
+                                <Text class="key-title">"Private key"</Text>
+                                <Text tag=TextTag::P class="key-hint">
+                                    "Required to upload, fetch or delete files."
+                                </Text>
                             }
-                        }}
-                    </div>
-                </Flex>
+                                .into_any()
+                        }
+                    }}
+                </div>
                 <Upload custom_request=on_pick>
-                    <Button appearance=ButtonAppearance::Primary icon=AiFolderOpenOutlined>
-                        "Load private key"
-                    </Button>
+                    <Action
+                        tone=Signal::derive(move || {
+                            if loaded() { Tone::Outline } else { Tone::Solid }
+                        })
+                        icon=AiFolderOpenOutlined
+                    >
+                        {move || if loaded() { "Load another key" } else { "Load private key" }}
+                    </Action>
                 </Upload>
-            </Flex>
-            <Notice message=error />
-        </Card>
+            </div>
+            <Notice message=error title="Couldn't load the key" />
+        </section>
     }
 }
 

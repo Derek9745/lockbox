@@ -159,3 +159,47 @@ fn rename_and_remove_work() {
     assert_eq!(book.contacts().len(), 1);
     assert_eq!(book.contacts()[0].key, bob);
 }
+
+#[test]
+fn check_validates_without_adding() {
+    let alice = key();
+    let mut book = ContactBook::new();
+    book.add("Alice", &encode_public_key(&alice)).unwrap();
+    let bob = key();
+
+    assert_eq!(book.check("Bob", &encode_public_key(&bob)).unwrap(), bob);
+    assert!(matches!(
+        book.check("Bob", &encode_public_key(&alice)),
+        Err(ContactError::DuplicateKey)
+    ));
+    assert!(matches!(
+        book.check("Alice", &encode_public_key(&bob)),
+        Err(ContactError::DuplicateName)
+    ));
+    assert_eq!(book.contacts().len(), 1);
+}
+
+#[test]
+fn blank_key_text_is_reported_as_empty() {
+    let book = ContactBook::new();
+
+    assert!(matches!(
+        book.check("Alice", ""),
+        Err(ContactError::EmptyKey)
+    ));
+    assert!(matches!(
+        book.check("Alice", "  \n "),
+        Err(ContactError::EmptyKey)
+    ));
+}
+
+#[test]
+fn add_returns_the_added_key() {
+    let alice = key();
+    let mut book = ContactBook::new();
+
+    assert_eq!(
+        book.add("Alice", &encode_public_key(&alice)).unwrap(),
+        alice
+    );
+}

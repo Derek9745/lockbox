@@ -9,6 +9,9 @@ pub enum ContactError {
     #[error("the name is empty")]
     EmptyName,
 
+    #[error("the key is empty")]
+    EmptyKey,
+
     #[error("a contact with this key already exists")]
     DuplicateKey,
 
@@ -98,10 +101,13 @@ impl ContactBook {
         &self.contacts
     }
 
-    pub fn add(&mut self, name: &str, key_text: &str) -> Result<(), ContactError> {
+    pub fn check(&self, name: &str, key_text: &str) -> Result<VerifyingKey, ContactError> {
         let name = name.trim();
         if name.is_empty() {
             return Err(ContactError::EmptyName);
+        }
+        if key_text.trim().is_empty() {
+            return Err(ContactError::EmptyKey);
         }
         let key = Contact::parse_key(key_text)?;
         if self.contacts.iter().any(|contact| contact.key == key) {
@@ -110,11 +116,16 @@ impl ContactBook {
         if self.contacts.iter().any(|contact| contact.name == name) {
             return Err(ContactError::DuplicateName);
         }
+        Ok(key)
+    }
+
+    pub fn add(&mut self, name: &str, key_text: &str) -> Result<VerifyingKey, ContactError> {
+        let key = self.check(name, key_text)?;
         self.contacts.push(Contact {
-            name: name.to_owned(),
+            name: name.trim().to_owned(),
             key,
         });
-        Ok(())
+        Ok(key)
     }
 
     pub fn rename(&mut self, key: &VerifyingKey, name: &str) -> Result<(), ContactError> {

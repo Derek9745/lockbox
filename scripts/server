@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+port="${SERVER_PORT:-5626}"
+require cargo cloudflared
+
+cargo build --release --manifest-path "$root/Cargo.toml" -p lockbox-server
+
+launch server "$port" "$root/target/release/lockbox-server" \
+  --transport ws \
+  --ws-listen-addr "127.0.0.1:$port" \
+  --storage-dir "$work/storage"
+tunnel "$port" "${SERVER_TUNNEL_TOKEN:-}" "${SERVER_HOSTNAME:-}"
+
+echo
+echo "Server address: ${tunnel_url/https:/wss:}"
+echo "Paste it into the Server field of the page. Press Ctrl-C to stop."
+
+wait -n

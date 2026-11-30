@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+port="${PAGE_PORT:-8787}"
+require trunk python3 cloudflared
+
+if [ -n "${SERVER_HOSTNAME:-}" ]; then
+  export LOCKBOX_SERVER_URL="wss://$SERVER_HOSTNAME"
+fi
+
+(cd "$root/crates/lockbox-web" && trunk build --release)
+
+launch page "$port" python3 -I -m http.server "$port" \
+  --bind 127.0.0.1 \
+  --directory "$root/crates/lockbox-web/dist"
+tunnel "$port" "${PAGE_TUNNEL_TOKEN:-}" "${PAGE_HOSTNAME:-}"
+
+echo
+echo "Page address: $tunnel_url"
+echo "Press Ctrl-C to stop."
+
+wait -n

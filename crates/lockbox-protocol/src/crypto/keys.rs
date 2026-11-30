@@ -15,6 +15,8 @@ use ed25519_dalek::{
     },
 };
 
+use zeroize::Zeroizing;
+
 use crate::crypto::{CryptoError, Result};
 
 const PUBLIC_FILE_MODE: u32 = 0o644;
@@ -42,24 +44,36 @@ pub fn decode_public_key(text: &str) -> Result<VerifyingKey> {
     Ok(vkey)
 }
 
+pub fn parse_public_key(pem: &str) -> Result<VerifyingKey> {
+    Ok(VerifyingKey::from_public_key_pem(pem)?)
+}
+
+pub fn public_key_pem(key: &VerifyingKey) -> Result<String> {
+    Ok(key.to_public_key_pem(LineEnding::LF)?)
+}
+
+pub fn parse_secret_key(pem: &str) -> Result<SigningKey> {
+    Ok(SigningKey::from_pkcs8_pem(pem)?)
+}
+
+pub fn secret_key_pem(key: &SigningKey) -> Result<Zeroizing<String>> {
+    Ok(key.to_pkcs8_pem(LineEnding::LF)?)
+}
+
 pub fn load_public_key(path: &Path) -> Result<VerifyingKey> {
-    let pem = read_file(path)?;
-    Ok(VerifyingKey::from_public_key_pem(&pem)?)
+    parse_public_key(&read_file(path)?)
 }
 
 pub fn save_public_key(path: &Path, key: &VerifyingKey) -> Result<()> {
-    let pem = key.to_public_key_pem(LineEnding::LF)?;
-    write_new_file(path, &pem, PUBLIC_FILE_MODE)
+    write_new_file(path, &public_key_pem(key)?, PUBLIC_FILE_MODE)
 }
 
 pub fn load_secret_key(path: &Path) -> Result<SigningKey> {
-    let pem = read_file(path)?;
-    Ok(SigningKey::from_pkcs8_pem(&pem)?)
+    parse_secret_key(&read_file(path)?)
 }
 
 pub fn save_secret_key(path: &Path, key: &SigningKey) -> Result<()> {
-    let pem = key.to_pkcs8_pem(LineEnding::LF)?;
-    write_new_file(path, &pem, SECRET_FILE_MODE)
+    write_new_file(path, &secret_key_pem(key)?, SECRET_FILE_MODE)
 }
 
 fn read_file(path: &Path) -> Result<String> {
